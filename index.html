@@ -31,8 +31,8 @@ button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 :focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
-.top .wrap{display:flex;align-items:center;gap:14px;padding:10px max(5vw,16px);flex-wrap:wrap}
-.bsd{position:absolute;top:4px;inset-inline-end:10px;font-size:13px;color:var(--soft)}
+.top .wrap{display:flex;align-items:center;gap:14px;padding:20px max(5vw,16px) 10px;flex-wrap:wrap}
+.bsd{position:absolute;top:3px;inset-inline-start:max(5vw,16px);font-size:13px;color:var(--soft)}
 .logo{display:flex;align-items:center;gap:10px;text-decoration:none;font-family:"Frank Ruhl Libre";font-weight:900;font-size:24px;color:var(--blue)}
 .logo small{display:block;font:500 13px Heebo;color:var(--soft)}
 nav{display:flex;gap:4px;flex-wrap:wrap;margin-inline-start:auto;align-items:center}
@@ -168,7 +168,7 @@ dialog::backdrop{background:rgba(10,16,34,.6)}
    <a href="#board">חיפוש דירה</a>
    <a href="#" data-act="post">פרסום מודעה</a>
    <a href="#how">איך זה עובד</a>
-   <a class="ext" href="https://maagarim-dirot.co.il/" target="_blank" rel="noopener">מאגרים</a>
+   <a class="ext" href="https://maagarim-dirot.co.il/" target="_blank" rel="noopener">מאגרים – דירות לשבת ונופש</a>
    <a class="ext" href="https://charedivacation.com/" target="_blank" rel="noopener">חופשה חרדית</a>
    <a href="#" data-act="login" id="loginLink">כניסה / הרשמה</a>
   </nav>
@@ -250,7 +250,7 @@ dialog::backdrop{background:rgba(10,16,34,.6)}
    <button class="cat" data-cat="sale"><svg class="ic"><use href="#i-sale"/></svg>מכירה<small>דירות למכירה</small></button>
    <button class="cat" data-cat="com"><svg class="ic"><use href="#i-com"/></svg>מסחרי<small>חנויות ומשרדים</small></button>
    <a class="cat" href="https://charedivacation.com/" target="_blank" rel="noopener"><svg class="ic"><use href="#i-vac"/></svg>דירות נופש<small>בחופשה חרדית ←</small></a>
-   <a class="cat" href="https://maagarim-dirot.co.il/" target="_blank" rel="noopener"><svg class="ic"><use href="#i-pool"/></svg>מאגר דירות<small>באתר מאגרים ←</small></a>
+   <a class="cat" href="https://maagarim-dirot.co.il/" target="_blank" rel="noopener"><svg class="ic"><use href="#i-pool"/></svg>מאגרים<small>דירות לשבת ונופש ←</small></a>
   </div>
  </div>
 </section>
@@ -285,7 +285,7 @@ dialog::backdrop{background:rgba(10,16,34,.6)}
 
 <section class="band" style="padding-top:0">
  <div class="wrap banners">
-  <a class="ban" href="https://maagarim-dirot.co.il/" target="_blank" rel="noopener"><svg class="ic"><use href="#i-pool"/></svg><div><h3>מאגרים</h3><p>מאגר דירות רחב לכל הציבור. לחצו למעבר לאתר</p></div></a>
+  <a class="ban" href="https://maagarim-dirot.co.il/" target="_blank" rel="noopener"><svg class="ic"><use href="#i-pool"/></svg><div><h3>מאגרים</h3><p>דירות לשבת ונופש. לחצו למעבר לאתר</p></div></a>
   <a class="ban v" href="https://charedivacation.com/" target="_blank" rel="noopener"><svg class="ic"><use href="#i-vac"/></svg><div><h3>מחפשים נופש?</h3><p>דירות נופש ווילות לשבתות ולבין הזמנים, בחופשה חרדית</p></div></a>
  </div>
 </section>
@@ -306,7 +306,7 @@ dialog::backdrop{background:rgba(10,16,34,.6)}
   <div><h3>בית נאמן</h3><p style="margin:0">לוח הנדל״ן של הציבור החרדי. פרסום וחיפוש בחינם.</p></div>
   <div><h3>מידע</h3><a href="#how">איך זה עובד</a><a href="#faq">דמי תיווך</a><a href="/terms.html">תקנון</a><a href="/privacy.html">מדיניות פרטיות</a></div>
   <div><h3>שירות</h3><a href="#" data-act="info" data-k="access">הצהרת נגישות</a><a href="#" data-act="info" data-k="contact">צור קשר</a><a href="#" data-act="post">פרסום מודעה</a></div>
-  <div><h3>האתרים שלנו</h3><a href="https://maagarim-dirot.co.il/" target="_blank" rel="noopener">מאגרים – maagarim-dirot.co.il</a><a href="https://charedivacation.com/" target="_blank" rel="noopener">חופשה חרדית – charedivacation.com</a></div>
+  <div><h3>האתרים שלנו</h3><a href="https://maagarim-dirot.co.il/" target="_blank" rel="noopener">מאגרים – דירות לשבת ונופש</a><a href="https://charedivacation.com/" target="_blank" rel="noopener">חופשה חרדית – charedivacation.com</a></div>
  </div>
 </footer>
 
@@ -314,5 +314,5 @@ dialog::backdrop{background:rgba(10,16,34,.6)}
 <div class="toast" id="toast" role="status"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>

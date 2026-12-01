@@ -101,13 +101,10 @@ function contact(id,kind){const a=L.find(x=>x.id===id);
  if(orders.has(id)){reveal(a,kind);return}
  const fee=FEE[a.deal];
  $('#contactArea').innerHTML=`<div class="notice" role="region" aria-label="הודעת תיווך">
-  <div style="display:flex;gap:10px;align-items:center">${ic('i-fee')}<b style="font-size:19px">לפני שנעביר אותך לבעל הנכס</b></div>
-  <div>השירות ניתן בתיווך. דמי התיווך חלים עליך רק אם נסגרה עסקה:</div>
-  <div class="row"><span class="amt ${a.deal==='rent'?'on':''}">השכרה – 500 ₪</span><span class="amt ${a.deal==='sale'?'on':''}">מכירה – 1,000 ₪</span></div>
-  <div>הסכומים כוללים מע״מ. לנכס הזה: <b>${nf(fee)} ₪</b>. אם לא נסגרה עסקה, לא תשלם כלום.</div>
-  <details><summary style="cursor:pointer;min-height:36px">נוסח הזמנת שירותי התיווך</summary><p style="font-size:14px;margin:6px 0" id="orderText">אני מזמין/ה שירותי תיווך לנכס: ${esc(a.title)}, ${esc(a.city)}, ${esc(a.hood)}. אני מתחייב/ת לשלם ${nf(fee)} ₪ כולל מע״מ רק אם תיחתם עסקה (${a.deal==='rent'?'שכירות':'מכר'}) בנכס הזה בתוך 12 חודשים מהיום. אם לא תיחתם עסקה, לא אחויב בדבר.</p></details>
+  <div style="display:flex;gap:10px;align-items:center">${ic('i-fee')}<b style="font-size:19px">דמי תיווך: ${nf(fee)} ₪</b></div>
+  <div>רק אם נסגרה עסקה. השכרה – 500 ₪, מכירה – 1,000 ₪.</div>
   ${user?'':`<div style="border-top:1px solid var(--line);padding-top:10px;display:grid;gap:10px"><b>הרשמה קצרה</b>${authBlock()}</div>`}
-  <label class="chk"><input type="checkbox" id="okFee">קראתי ואני מאשר/ת את הזמנת שירותי התיווך</label>
+  <label class="chk"><input type="checkbox" id="okFee">אני מתחייב/ת לשלם את דמי התיווך באם סגרתי עסקה</label>
   <div class="err" id="cErr"></div>
   <div class="row"><button class="btn" id="okBtn" disabled>אישור והצגת פרטים</button><button class="btn line" id="noBtn">ביטול</button></div></div>`;
  bindAuth();
@@ -116,7 +113,7 @@ function contact(id,kind){const a=L.find(x=>x.id===id);
  $('#noBtn').onclick=()=>$('#contactArea').innerHTML='';
  okB.onclick=async()=>{okB.disabled=true;if(!user&&!(await doAuth('#cErr'))){upd();return}
   if(needProfile(()=>{showAd(id);contact(id,kind)}))return;
-  if(!orders.has(id)){const {error}=await sb.from('broker_orders').insert({listing_id:id,order_text:$('#orderText').textContent});if(error&&!/duplicate/i.test(error.message)){$('#cErr').textContent=heb(error);upd();return}orders.add(id)}
+  if(!orders.has(id)){const {error}=await sb.from('broker_orders').insert({listing_id:id,order_text:'אני מתחייב/ת לשלם את דמי התיווך ('+FEE[a.deal]+' ₪) באם סגרתי עסקה. נכס: '+a.title+', '+a.city});if(error&&!/duplicate/i.test(error.message)){$('#cErr').textContent=heb(error);upd();return}orders.add(id)}
   reveal(a,kind);toast('הזמנת התיווך נשמרה באזור האישי שלך.')};
  $('#contactArea').scrollIntoView({behavior:'smooth',block:'nearest'})}
 
