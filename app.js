@@ -66,13 +66,13 @@ function showAd(id){const a=L.find(x=>x.id===id);if(!a)return;
  ${a.owner&&user&&a.owner===user.id?'<div class="notice">זו המודעה שלך. אפשר לנהל אותה באזור האישי.</div>':`<div class="cta"><button class="btn" data-c="phone" data-id="${a.id}">${ic('i-phone')}הצג מספר</button><button class="btn gold" data-c="wa" data-id="${a.id}">${ic('i-wa')}וואטסאפ</button><button class="btn line" data-c="mail" data-id="${a.id}">${ic('i-mail')}שלח מייל</button></div>`}
  <div id="contactArea"></div>`)}
 
-function regFields(){return `<div class="two"><label class="f">שם מלא<input id="rName" autocomplete="name"></label><label class="f">טלפון<input id="rPhone" type="tel" inputmode="tel" autocomplete="tel"></label></div><div class="two"><label class="f">מייל<input id="rMail" type="email" autocomplete="email"></label><label class="f">סיסמה<input id="rPass" type="password" autocomplete="new-password" minlength="6"></label></div><label class="f">תעודת זהות<input id="rId" inputmode="numeric" maxlength="9"></label><label class="chk"><input type="checkbox" id="rCons">אני מסכים/ה לקבל מבית נאמן עדכונים, מודעות חדשות ודיוור שיווקי במייל. אפשר להסיר את עצמך מהרשימה בכל עת.</label>`}
-async function register(errSel){const n=$('#rName').value.trim(),p=$('#rPhone').value.trim(),m=$('#rMail').value.trim(),pw=$('#rPass').value,i=$('#rId').value.trim(),c=$('#rCons').checked,er=$(errSel);
- if(!n||!/^0\d{1,2}-?\d{7}$/.test(p.replace(/\s/g,''))||!/^\S+@\S+\.\S+$/.test(m)||!/^\d{5,9}$/.test(i)){er.textContent='נא למלא שם, טלפון, מייל ותעודת זהות תקינים.';return false}
+function regFields(){return `<div class="two"><label class="f">שם מלא<input id="rName" autocomplete="name"></label><label class="f">טלפון<input id="rPhone" type="tel" inputmode="tel" autocomplete="tel"></label></div><div class="two"><label class="f">מייל<input id="rMail" type="email" autocomplete="email"></label><label class="f">סיסמה<input id="rPass" type="password" autocomplete="new-password" minlength="6"></label></div><label class="chk"><input type="checkbox" id="rCons">אני מסכים/ה לקבל מבית נאמן עדכונים, מודעות חדשות ודיוור שיווקי במייל. אפשר להסיר את עצמך מהרשימה בכל עת.</label>`}
+async function register(errSel){const n=$('#rName').value.trim(),p=$('#rPhone').value.trim(),m=$('#rMail').value.trim(),pw=$('#rPass').value,c=$('#rCons').checked,er=$(errSel);
+ if(!n||!/^0\d{1,2}-?\d{7}$/.test(p.replace(/\s/g,''))||!/^\S+@\S+\.\S+$/.test(m)){er.textContent='נא למלא שם, טלפון ומייל תקינים.';return false}
  if(pw.length<6){er.textContent='הסיסמה צריכה להכיל לפחות 6 תווים.';return false}
  if(!c){er.textContent='כדי להירשם צריך לאשר קבלת עדכונים במייל. כך נשלח לך מודעות חדשות שמתאימות לך.';return false}
  er.textContent='נרשם…';
- const {error}=await sb.functions.invoke('signup',{body:{email:m,password:pw,full_name:n,phone:p,id_number:i,marketing_consent:true}});
+ const {error}=await sb.functions.invoke('signup',{body:{email:m,password:pw,full_name:n,phone:p,marketing_consent:true}});
  if(error){let msg='אירעה שגיאה בהרשמה, נסו שוב.';try{msg=(await error.context.json()).error||msg}catch(e){}er.textContent=msg;return false}
  const s=await sb.auth.signInWithPassword({email:m,password:pw});
  if(s.error){er.textContent=heb(s.error);return false}
@@ -87,11 +87,11 @@ function bindAuth(){const t=$('#authTabs');if(!t)return;t.onclick=e=>{const b=e.
 const authMode=()=>($('#authBody')&&$('#authBody').dataset.mode)||'reg';
 const doAuth=sel=>authMode()==='log'?login(sel):register(sel);
 function profileDlg(after){const m=user.user_metadata||{};
- open('השלמת פרטים',`<p style="margin:0">עוד רגע מסיימים. כדי לקבל פרטי קשר ולפרסם מודעות צריך להשלים כמה פרטים.</p><label class="f">שם מלא<input id="qName" value="${esc(m.full_name||m.name||'')}"></label><div class="two"><label class="f">טלפון<input id="qPhone" type="tel" inputmode="tel"></label><label class="f">תעודת זהות<input id="qId" inputmode="numeric" maxlength="9"></label></div><label class="chk"><input type="checkbox" id="qCons">אני מסכים/ה לקבל מבית נאמן עדכונים, מודעות חדשות ודיוור שיווקי במייל. אפשר להסיר את עצמך מהרשימה בכל עת.</label><div class="err" id="qErr"></div><button class="btn" id="qGo" style="justify-content:center">שמירה והמשך</button>`);
- $('#qGo').onclick=async()=>{const n=$('#qName').value.trim(),p=$('#qPhone').value.replace(/\s/g,''),i=$('#qId').value.trim(),er=$('#qErr');
-  if(n.length<2||!/^0\d{1,2}-?\d{7}$/.test(p)||!/^\d{5,9}$/.test(i)){er.textContent='נא למלא שם, טלפון ותעודת זהות תקינים.';return}
+ open('השלמת פרטים',`<p style="margin:0">עוד רגע מסיימים. כדי לקבל פרטי קשר ולפרסם מודעות צריך להשלים טלפון.</p><label class="f">שם מלא<input id="qName" value="${esc(m.full_name||m.name||'')}"></label><label class="f">טלפון<input id="qPhone" type="tel" inputmode="tel"></label><label class="chk"><input type="checkbox" id="qCons">אני מסכים/ה לקבל מבית נאמן עדכונים, מודעות חדשות ודיוור שיווקי במייל. אפשר להסיר את עצמך מהרשימה בכל עת.</label><div class="err" id="qErr"></div><button class="btn" id="qGo" style="justify-content:center">שמירה והמשך</button>`);
+ $('#qGo').onclick=async()=>{const n=$('#qName').value.trim(),p=$('#qPhone').value.replace(/\s/g,''),er=$('#qErr');
+  if(n.length<2||!/^0\d{1,2}-?\d{7}$/.test(p)){er.textContent='נא למלא שם וטלפון תקינים.';return}
   if(!$('#qCons').checked){er.textContent='כדי להמשיך צריך לאשר קבלת עדכונים במייל.';return}
-  $('#qGo').disabled=true;const {error}=await sb.from('profiles').insert({id:user.id,full_name:n,phone:p,id_number:i,email:user.email,marketing_consent:true});
+  $('#qGo').disabled=true;const {error}=await sb.from('profiles').insert({id:user.id,full_name:n,phone:p,email:user.email,marketing_consent:true});
   if(error){er.textContent=heb(error);$('#qGo').disabled=false;return}
   await loadUser();toast('הפרטים נשמרו');after?after():dlg.close()}}
 const needProfile=after=>{if(user&&!profile){profileDlg(after);return true}return false};
