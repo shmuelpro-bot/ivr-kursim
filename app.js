@@ -72,9 +72,10 @@ async function register(errSel){const n=$('#rName').value.trim(),p=$('#rPhone').
  if(pw.length<6){er.textContent='הסיסמה צריכה להכיל לפחות 6 תווים.';return false}
  if(!c){er.textContent='כדי להירשם צריך לאשר קבלת עדכונים במייל. כך נשלח לך מודעות חדשות שמתאימות לך.';return false}
  er.textContent='נרשם…';
- const {data,error}=await sb.auth.signUp({email:m,password:pw,options:{data:{full_name:n,phone:p,id_number:i,marketing_consent:true},emailRedirectTo:location.origin+location.pathname}});
- if(error){er.textContent=heb(error);return false}
- if(!data.session){er.textContent='שלחנו לך מייל לאימות. אחרי שתלחצו על הקישור במייל, חזרו לכאן והתחברו.';return false}
+ const {error}=await sb.functions.invoke('signup',{body:{email:m,password:pw,full_name:n,phone:p,id_number:i,marketing_consent:true}});
+ if(error){let msg='אירעה שגיאה בהרשמה, נסו שוב.';try{msg=(await error.context.json()).error||msg}catch(e){}er.textContent=msg;return false}
+ const s=await sb.auth.signInWithPassword({email:m,password:pw});
+ if(s.error){er.textContent=heb(s.error);return false}
  await loadUser();return true}
 function loginFields(){return `<div class="two"><label class="f">מייל<input id="lMail" type="email" autocomplete="email"></label><label class="f">סיסמה<input id="lPass" type="password" autocomplete="current-password"></label></div>`}
 async function login(errSel){const er=$(errSel);er.textContent='מתחבר…';const {error}=await sb.auth.signInWithPassword({email:$('#lMail').value.trim(),password:$('#lPass').value});if(error){er.textContent=heb(error);return false}await loadUser();return true}
