@@ -1,0 +1,182 @@
+{
+const SB_URL='https://rbpxwimmlazfwipodnfp.supabase.co';
+const SB_KEY='sb_publishable_i_qzEyF9QDWAmHXoJm0ewQ_Pz0TXjMY';
+const UPAY_LINK=''; // קישור התשלום של Upay לקידום מודעה (30 ₪)
+const PROMO_PRICE=30;
+const sb=supabase.createClient(SB_URL,SB_KEY);
+
+const CITIES=['ירושלים','בני ברק','בית שמש','מודיעין עילית','ביתר עילית','אלעד','אשדוד','חריש','צפת','טבריה','קרית גת','רכסים'];
+const FEAT={sukkah:['מרפסת סוכה','i-sukkah'],shabbat:['מעלית שבת','i-shabbat'],elev:['מעלית','i-elev'],park:['חניה','i-park'],store:['מחסן','i-store'],priv:['כניסה פרטית','i-door']};
+const FEE={rent:500,sale:1000};
+let L=[],user=null,profile=null,orders=new Set();
+const st={deal:'all',kind:'all',city:'all',rooms:0,max:0,feat:[],sort:'new'};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf=n=>Number(n).toLocaleString('he-IL');
+const priceTxt=a=>'₪ '+nf(a.price)+(a.deal==='rent'?' לחודש':'');
+const ic=(id,c='')=>`<svg class="ic ${c}"><use href="#${id}"/></svg>`;
+const promoted=a=>a.promoted_until&&new Date(a.promoted_until)>new Date();
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),3200)};
+const heb=e=>{const m=(e&&e.message)||'';if(/already registered/i.test(m))return 'המייל הזה כבר רשום. נסו להתחבר.';if(/Invalid login/i.test(m))return 'מייל או סיסמה שגויים.';if(/not confirmed/i.test(m))return 'צריך לאשר את המייל קודם. בדקו את תיבת הדואר.';if(/Password/i.test(m))return 'הסיסמה צריכה להכיל לפחות 6 תווים.';return m||'אירעה שגיאה, נסו שוב.'};
+const cityOpts='<option value="all">כל הערים</option>'+CITIES.map(c=>`<option>${c}</option>`).join('');
+$('#hCity').innerHTML=cityOpts;$('#fCity').innerHTML=cityOpts;
+$('#fFeat').innerHTML='<div class="f" style="font-size:14px;font-weight:500;color:var(--soft)">מאפיינים</div>'+Object.entries(FEAT).map(([k,[n,i]])=>`<label class="chk"><input type="checkbox" value="${k}">${ic(i)}${n}</label>`).join('');
+
+async function loadListings(){
+ $('#grid').innerHTML='<div class="empty">טוען מודעות…</div>';
+ const {data,error}=await sb.from('listings').select('*').eq('status','active').order('bumped_at',{ascending:false}).limit(1000);
+ if(error){$('#grid').innerHTML='<div class="empty">לא הצלחנו לטעון את המודעות. נסו לרענן את הדף.</div>';return}
+ L=data;render()}
+async function loadUser(){
+ const {data:{session}}=await sb.auth.getSession();user=session?.user||null;profile=null;orders=new Set();
+ if(user){const [p,o]=await Promise.all([sb.from('profiles').select('*').eq('id',user.id).maybeSingle(),sb.from('broker_orders').select('listing_id')]);profile=p.data;(o.data||[]).forEach(r=>orders.add(r.listing_id))}
+ $('#loginLink').textContent=user?'האזור שלי':'כניסה / הרשמה'}
+
+function photo(a){const h=[205,25,215,35,195,45][a.id%6];const s=a.kind==='com';
+return `<svg class="ph" viewBox="0 0 320 200" aria-hidden="true"><defs><linearGradient id="g${a.id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="hsl(${h} 45% 70%)"/><stop offset="1" stop-color="hsl(${h} 40% 88%)"/></linearGradient></defs><rect width="320" height="200" fill="url(#g${a.id})"/><rect x="${s?40:70}" y="${s?80:50}" width="${s?240:180}" height="${s?120:150}" fill="#ecdcb8"/><rect x="${s?40:70}" y="${s?80:50}" width="${s?240:180}" height="8" fill="#c7aa70"/>${s?'<path d="M50 120h220v60H50Z" fill="#2a3560"/><path d="M40 88h240l-10 20H50Z" fill="#b8892f"/>':[0,1,2].map(r=>[0,1,2].map(c=>`<path d="M${92+c*50} ${105+r*42}v-14a9 9 0 0 1 18 0v14Z" fill="${(r+c+a.id)%3?'#2a3560':'#ffd27a'}"/>`).join('')).join('')}<rect y="196" width="320" height="4" fill="#3b3326"/></svg>`}
+
+function render(){
+ let r=L.filter(a=>(st.deal==='all'||a.deal===st.deal)&&(st.kind==='all'||a.kind===st.kind)&&(st.city==='all'||a.city===st.city)&&a.rooms>=st.rooms&&(!st.max||a.price<=st.max)&&st.feat.every(f=>a.features.includes(f)));
+ const by=st.sort==='up'?(a,b)=>a.price-b.price:st.sort==='down'?(a,b)=>b.price-a.price:(a,b)=>new Date(b.bumped_at)-new Date(a.bumped_at);
+ r.sort((a,b)=>(promoted(b)-promoted(a))||by(a,b));
+ $('#count').textContent=r.length+' מודעות';
+ $('#grid').innerHTML=r.length?r.map(a=>`<button class="card ${promoted(a)?'promo':''}" data-id="${a.id}">${promoted(a)?`<span class="pbadge">${ic('i-star')}מקודם</span>`:''}${photo(a)}<div class="cb"><div><span class="tag ${a.deal==='sale'?'s':''}">${a.deal==='rent'?'השכרה':'מכירה'}</span> ${a.kind==='com'?'<span class="tag">מסחרי</span>':''} ${a.is_demo?'<span class="tag">לדוגמה</span>':''}</div><div class="price">${priceTxt(a)}</div><b>${esc(a.title)}</b><div class="meta"><span>${esc(a.city)}, ${esc(a.hood)}</span></div><div class="meta">${a.kind==='apt'?`<span>${ic('i-rooms')}${+a.rooms} חד׳</span>`:''}<span>${ic('i-size')}${a.size} מ״ר</span><span>${ic('i-floor')}קומה ${a.floor||'קרקע'}</span></div></div></button>`).join(''):'<div class="empty">לא נמצאו מודעות שמתאימות לחיפוש. נסו להסיר כמה מסננים.</div>'}
+function setSeg(el,v){el.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v||b.dataset.deal===v))}
+function syncFilters(){setSeg($('#fDeal'),st.deal);$('#fKind').value=st.kind;$('#fCity').value=st.city;$('#fRooms').value=st.rooms;$('#fMax').value=st.max||'';document.querySelectorAll('#fFeat input').forEach(i=>i.checked=st.feat.includes(i.value));$('#sort').value=st.sort;render()}
+$('#fDeal').onclick=e=>{const b=e.target.closest('button');if(b){st.deal=b.dataset.v;syncFilters()}};
+$('#fKind').onchange=e=>{st.kind=e.target.value;render()};$('#fCity').onchange=e=>{st.city=e.target.value;render()};
+$('#fRooms').onchange=e=>{st.rooms=+e.target.value;render()};$('#fMax').oninput=e=>{st.max=+e.target.value||0;render()};
+$('#fFeat').onchange=()=>{st.feat=[...document.querySelectorAll('#fFeat input:checked')].map(i=>i.value);render()};
+$('#sort').onchange=e=>{st.sort=e.target.value;render()};
+$('#fReset').onclick=()=>{Object.assign(st,{deal:'all',kind:'all',city:'all',rooms:0,max:0,feat:[]});syncFilters()};
+let hDeal='rent';
+document.querySelector('#heroSearch .seg').onclick=e=>{const b=e.target.closest('button');if(b){hDeal=b.dataset.deal;setSeg(e.currentTarget,hDeal)}};
+$('#heroSearch').onsubmit=e=>{e.preventDefault();Object.assign(st,{deal:hDeal,kind:'all',city:$('#hCity').value,rooms:+$('#hRooms').value,max:+$('#hMax').value||0,feat:[]});syncFilters();$('#board').scrollIntoView({behavior:'smooth'})};
+document.querySelectorAll('.cat[data-cat]').forEach(c=>c.onclick=()=>{const v=c.dataset.cat;Object.assign(st,v==='com'?{deal:'all',kind:'com'}:{deal:v,kind:'apt'});syncFilters();$('#board').scrollIntoView({behavior:'smooth'})});
+
+const dlg=$('#dlg');
+function open(title,html){$('#dlgT').textContent=title;$('#dlgB').innerHTML=html;if(!dlg.open)dlg.showModal();$('#dlgB').scrollTop=0}
+dlg.addEventListener('click',e=>{if(e.target.closest('[data-close]')||e.target===dlg)dlg.close()});
+
+function showAd(id){const a=L.find(x=>x.id===id);if(!a)return;
+ open(a.title,`${photo(a)}<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div class="price" style="font-size:28px">${priceTxt(a)}</div><span class="tag ${a.deal==='sale'?'s':''}">${a.deal==='rent'?'השכרה':'מכירה'}${a.kind==='com'?' · מסחרי':''}</span></div>
+ <div class="meta" style="font-size:16px">${esc(a.city)}, שכונת ${esc(a.hood)}. הכתובת המדויקת נמסרת עם פרטי הקשר.</div>
+ <div class="feat">${a.kind==='apt'?`<div>${ic('i-rooms')}${+a.rooms} חדרים</div>`:''}<div>${ic('i-size')}${a.size} מ״ר</div><div>${ic('i-floor')}קומה ${a.floor||'קרקע'}</div>${a.features.filter(k=>FEAT[k]).map(k=>`<div>${ic(FEAT[k][1])}${FEAT[k][0]}</div>`).join('')}</div>
+ <p style="margin:0;white-space:pre-line">${esc(a.description)}</p>
+ ${a.owner&&user&&a.owner===user.id?'<div class="notice">זו המודעה שלך. אפשר לנהל אותה באזור האישי.</div>':`<div class="cta"><button class="btn" data-c="phone" data-id="${a.id}">${ic('i-phone')}הצג מספר</button><button class="btn gold" data-c="wa" data-id="${a.id}">${ic('i-wa')}וואטסאפ</button><button class="btn line" data-c="mail" data-id="${a.id}">${ic('i-mail')}שלח מייל</button></div>`}
+ <div id="contactArea"></div>`)}
+
+function regFields(){return `<div class="two"><label class="f">שם מלא<input id="rName" autocomplete="name"></label><label class="f">טלפון<input id="rPhone" type="tel" inputmode="tel" autocomplete="tel"></label></div><div class="two"><label class="f">מייל<input id="rMail" type="email" autocomplete="email"></label><label class="f">סיסמה<input id="rPass" type="password" autocomplete="new-password" minlength="6"></label></div><label class="f">תעודת זהות<input id="rId" inputmode="numeric" maxlength="9"></label><label class="chk"><input type="checkbox" id="rCons">אני מסכים/ה לקבל מבית נאמן עדכונים, מודעות חדשות ודיוור שיווקי במייל. אפשר להסיר את עצמך מהרשימה בכל עת.</label>`}
+async function register(errSel){const n=$('#rName').value.trim(),p=$('#rPhone').value.trim(),m=$('#rMail').value.trim(),pw=$('#rPass').value,i=$('#rId').value.trim(),c=$('#rCons').checked,er=$(errSel);
+ if(!n||!/^0\d{1,2}-?\d{7}$/.test(p.replace(/\s/g,''))||!/^\S+@\S+\.\S+$/.test(m)||!/^\d{5,9}$/.test(i)){er.textContent='נא למלא שם, טלפון, מייל ותעודת זהות תקינים.';return false}
+ if(pw.length<6){er.textContent='הסיסמה צריכה להכיל לפחות 6 תווים.';return false}
+ if(!c){er.textContent='כדי להירשם צריך לאשר קבלת עדכונים במייל. כך נשלח לך מודעות חדשות שמתאימות לך.';return false}
+ er.textContent='נרשם…';
+ const {data,error}=await sb.auth.signUp({email:m,password:pw,options:{data:{full_name:n,phone:p,id_number:i,marketing_consent:true},emailRedirectTo:location.origin+location.pathname}});
+ if(error){er.textContent=heb(error);return false}
+ if(!data.session){er.textContent='שלחנו לך מייל לאימות. אחרי שתלחצו על הקישור במייל, חזרו לכאן והתחברו.';return false}
+ await loadUser();return true}
+function loginFields(){return `<div class="two"><label class="f">מייל<input id="lMail" type="email" autocomplete="email"></label><label class="f">סיסמה<input id="lPass" type="password" autocomplete="current-password"></label></div>`}
+async function login(errSel){const er=$(errSel);er.textContent='מתחבר…';const {error}=await sb.auth.signInWithPassword({email:$('#lMail').value.trim(),password:$('#lPass').value});if(error){er.textContent=heb(error);return false}await loadUser();return true}
+function authBlock(){return `<div class="seg" id="authTabs"><button type="button" data-v="reg" aria-pressed="true">הרשמה</button><button type="button" data-v="log" aria-pressed="false">יש לי חשבון</button></div><div id="authBody">${regFields()}</div>`}
+function bindAuth(){const t=$('#authTabs');if(!t)return;t.onclick=e=>{const b=e.target.closest('button');if(!b)return;setSeg(t,b.dataset.v);$('#authBody').innerHTML=b.dataset.v==='reg'?regFields():loginFields();$('#authBody').dataset.mode=b.dataset.v;t.dispatchEvent(new Event('change',{bubbles:true}))}}
+const authMode=()=>($('#authBody')&&$('#authBody').dataset.mode)||'reg';
+const doAuth=sel=>authMode()==='log'?login(sel):register(sel);
+
+function contact(id,kind){const a=L.find(x=>x.id===id);
+ if(orders.has(id)){reveal(a,kind);return}
+ const fee=FEE[a.deal];
+ $('#contactArea').innerHTML=`<div class="notice" role="region" aria-label="הודעת תיווך">
+  <div style="display:flex;gap:10px;align-items:center">${ic('i-fee')}<b style="font-size:19px">לפני שנעביר אותך לבעל הנכס</b></div>
+  <div>השירות ניתן בתיווך. דמי התיווך חלים עליך רק אם נסגרה עסקה:</div>
+  <div class="row"><span class="amt ${a.deal==='rent'?'on':''}">השכרה – 500 ₪</span><span class="amt ${a.deal==='sale'?'on':''}">מכירה – 1,000 ₪</span></div>
+  <div>הסכומים כוללים מע״מ. לנכס הזה: <b>${nf(fee)} ₪</b>. אם לא נסגרה עסקה, לא תשלם כלום.</div>
+  <details><summary style="cursor:pointer;min-height:36px">נוסח הזמנת שירותי התיווך</summary><p style="font-size:14px;margin:6px 0" id="orderText">אני מזמין/ה שירותי תיווך לנכס: ${esc(a.title)}, ${esc(a.city)}, ${esc(a.hood)}. אני מתחייב/ת לשלם ${nf(fee)} ₪ כולל מע״מ רק אם תיחתם עסקה (${a.deal==='rent'?'שכירות':'מכר'}) בנכס הזה בתוך 12 חודשים מהיום. אם לא תיחתם עסקה, לא אחויב בדבר.</p></details>
+  ${user?'':`<div style="border-top:1px solid var(--line);padding-top:10px;display:grid;gap:10px"><b>הרשמה קצרה</b>${authBlock()}</div>`}
+  <label class="chk"><input type="checkbox" id="okFee">קראתי ואני מאשר/ת את הזמנת שירותי התיווך</label>
+  <div class="err" id="cErr"></div>
+  <div class="row"><button class="btn" id="okBtn" disabled>אישור והצגת פרטים</button><button class="btn line" id="noBtn">ביטול</button></div></div>`;
+ bindAuth();
+ const okB=$('#okBtn'),upd=()=>{const c=$('#rCons');okB.disabled=!$('#okFee').checked||(!user&&authMode()==='reg'&&c&&!c.checked)};
+ $('#contactArea').onchange=upd;
+ $('#noBtn').onclick=()=>$('#contactArea').innerHTML='';
+ okB.onclick=async()=>{okB.disabled=true;if(!user&&!(await doAuth('#cErr'))){upd();return}
+  if(!orders.has(id)){const {error}=await sb.from('broker_orders').insert({listing_id:id,order_text:$('#orderText').textContent});if(error&&!/duplicate/i.test(error.message)){$('#cErr').textContent=heb(error);upd();return}orders.add(id)}
+  reveal(a,kind);toast('הזמנת התיווך נשמרה באזור האישי שלך.')};
+ $('#contactArea').scrollIntoView({behavior:'smooth',block:'nearest'})}
+
+async function reveal(a,kind){const area=$('#contactArea');area.innerHTML='<div class="reveal">טוען פרטים…</div>';
+ const {data,error}=await sb.from('listing_contacts').select('phone,email').eq('listing_id',a.id).maybeSingle();
+ if(error||!data){area.innerHTML='<div class="err">לא הצלחנו לטעון את פרטי הקשר. נסו שוב.</div>';return}
+ const ph=data.phone,wa='972'+ph.replace(/\D/g,'').replace(/^0/,''),txt=encodeURIComponent('שלום, ראיתי את המודעה שלך בבית נאמן: '+a.title);
+ if(kind==='mail'){area.innerHTML=`<div class="reveal"><b>פנייה לבעל הנכס</b><label class="f">ההודעה שלך<textarea id="mMsg">שלום, אני מעוניין/ת בנכס "${esc(a.title)}". אשמח לפרטים נוספים.</textarea></label><button class="btn" id="mSend">${ic('i-mail')}שליחת הפנייה</button><div id="mOk"></div></div>`;
+  $('#mSend').onclick=async()=>{$('#mSend').disabled=true;const {error}=await sb.from('inquiries').insert({listing_id:a.id,message:$('#mMsg').value.trim()});$('#mOk').textContent=error?heb(error):'הפנייה נשלחה לבעל הנכס, יחד עם פרטי הקשר שלך.';if(error)$('#mSend').disabled=false}}
+ else area.innerHTML=`<div class="reveal"><b>פרטי בעל הנכס</b><div class="big">${esc(ph)}</div><div class="row" style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn" href="tel:${esc(ph)}">${ic('i-phone')}חיוג</a><a class="btn gold" href="https://wa.me/${wa}?text=${txt}" target="_blank" rel="noopener">${ic('i-wa')}פתיחת וואטסאפ</a></div>${data.email?`<div>מייל: ${esc(data.email)}</div>`:''}</div>`;
+  area.scrollIntoView({behavior:'smooth',block:'nearest'})}
+
+$('#grid').onclick=e=>{const c=e.target.closest('.card');if(c)showAd(+c.dataset.id)};
+$('#dlgB').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)contact(+b.dataset.id,b.dataset.c)});
+
+function authDlg(after){open('כניסה והרשמה',`<p style="margin:0">ההרשמה חינם, ונדרשת לפרסום מודעה ולקבלת פרטי קשר.</p>${authBlock()}<div class="err" id="lErr"></div><button class="btn" id="lGo" style="justify-content:center">המשך</button>`);bindAuth();
+ $('#lGo').onclick=async()=>{if(await doAuth('#lErr')){toast('התחברת בהצלחה');after?after():myArea()}}}
+
+async function myArea(){if(!user){authDlg();return}
+ open('האזור שלי','<div class="demo">טוען…</div>');
+ const [mine,ord,pro]=await Promise.all([sb.from('listings').select('*').eq('owner',user.id).order('created_at',{ascending:false}),sb.from('broker_orders').select('*,listings(title,city)').order('accepted_at',{ascending:false}),sb.from('promotions').select('*').eq('status','pending')]);
+ const pend=new Set((pro.data||[]).map(p=>p.listing_id));
+ const ST={active:'פעילה',rented:'הושכרה',sold:'נמכרה',removed:'הוסרה'};
+ $('#dlgB').innerHTML=`<div class="feat" style="grid-template-columns:1fr"><div>${ic('i-user')}${esc(profile?.full_name||user.email)} · ${esc(user.email)}</div></div>
+ <b>המודעות שלי</b>${(mine.data||[]).map(a=>`<div class="mine ${promoted(a)?'promo':''}"><div><b>${esc(a.title)}</b><div class="demo">${esc(a.city)} · ${ST[a.status]} ${promoted(a)?'· מקודמת עד '+new Date(a.promoted_until).toLocaleDateString('he-IL'):''}</div></div>
+  ${a.status==='active'?`<div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn line" data-bump="${a.id}">הקפצה חינם</button>${pend.has(a.id)?'<span class="tag">קידום ממתין לתשלום</span>':`<button class="btn gold" data-promo="${a.id}">${ic('i-star')}קידום – ${PROMO_PRICE} ₪ לחודש</button>`}<button class="btn line" data-done="${a.id}" data-deal="${a.deal}">${a.deal==='rent'?'הושכרה':'נמכרה'}</button></div>`:''}</div>`).join('')||'<div class="demo">עדיין לא פרסמת מודעות.</div>'}
+ <b>הזמנות תיווך שאישרתי</b>${(ord.data||[]).map(o=>`<div class="feat" style="grid-template-columns:1fr"><div>${ic('i-fee')}${esc(o.listings?.title||'')} · ${nf(o.fee)} ₪ רק אם נסגרה עסקה</div></div>`).join('')||'<div class="demo">עדיין לא אישרת הזמנות.</div>'}
+ <button class="btn line" id="logout">יציאה</button>`;
+ $('#logout').onclick=async()=>{await sb.auth.signOut();await loadUser();dlg.close();toast('יצאת מהחשבון')}}
+$('#dlgB').addEventListener('click',async e=>{
+ const b=e.target.closest('[data-bump]'),p=e.target.closest('[data-promo]'),d=e.target.closest('[data-done]');
+ if(b){const {error}=await sb.rpc('bump_listing',{p_id:+b.dataset.bump});toast(error?(error.message.includes('24')?'אפשר להקפיץ פעם ב-24 שעות':heb(error)):'המודעה הוקפצה לראש הרשימה');if(!error)loadListings()}
+ if(p)promoDlg(+p.dataset.promo);
+ if(d){await sb.from('listings').update({status:d.dataset.deal==='rent'?'rented':'sold'}).eq('id',+d.dataset.done);toast('עודכן. בהצלחה!');loadListings();myArea()}});
+
+function promoDlg(id,fresh){const a=L.find(x=>x.id===id)||{title:''};
+ open('קידום מודעה לראש התוצאות',`${fresh?'<div class="reveal"><b>המודעה פורסמה בהצלחה!</b></div>':''}<div class="notice"><div style="display:flex;gap:10px;align-items:center">${ic('i-star')}<b style="font-size:19px">${esc(a.title)}</b></div>
+ <div>מודעה מקודמת מופיעה בראש תוצאות החיפוש, עם מסגרת זהב ותג "מקודם".</div>
+ <label class="f">משך הקידום<select id="pMonths"><option value="1">חודש – 30 ₪</option><option value="2">חודשיים – 60 ₪</option><option value="3">3 חודשים – 90 ₪</option></select></label>
+ <div class="demo">הקידום מתחיל מיד אחרי שהתשלום מאושר. הפרסום עצמו נשאר חינם.</div></div>
+ <div class="err" id="prErr"></div><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn gold" id="prGo">${ic('i-star')}לתשלום</button><button class="btn line" data-close>לא עכשיו</button></div>`);
+ $('#prGo').onclick=async()=>{const months=+$('#pMonths').value;$('#prGo').disabled=true;
+  const {data,error}=await sb.from('promotions').insert({listing_id:id,months}).select().single();
+  if(error){$('#prErr').textContent=heb(error);$('#prGo').disabled=false;return}
+  const amount=PROMO_PRICE*months;
+  if(UPAY_LINK){const u=UPAY_LINK+(UPAY_LINK.includes('?')?'&':'?')+'amount='+amount+'&ref=promo-'+data.id;$('#dlgB').innerHTML=`<div class="reveal"><b>בקשת הקידום נשמרה (מס׳ ${data.id})</b><div>סכום לתשלום: ${amount} ₪</div><a class="btn gold" href="${esc(u)}" target="_blank" rel="noopener">${ic('i-star')}מעבר לתשלום מאובטח ב-Upay</a><div class="demo">אחרי שהתשלום יאושר, המודעה תעלה לראש התוצאות.</div></div>`}
+  else $('#dlgB').innerHTML=`<div class="reveal"><b>בקשת הקידום נשמרה (מס׳ ${data.id})</b><div>סכום לתשלום: ${amount} ₪. ניצור איתך קשר להשלמת התשלום, ואחרי האישור המודעה תעלה לראש התוצאות.</div></div>`}}
+
+const P={};let step=0;
+const STEPS=['סוג הנכס','מיקום','פרטים','תיאור ויצירת קשר','אישור'];
+function postDlg(){if(!user){authDlg(postDlg);return}step=0;Object.assign(P,{deal:'rent',kind:'apt',city:CITIES[0],hood:'',rooms:3,size:'',floor:'',price:'',f:[],title:'',desc:'',phone:profile?.phone||'',email:user.email});postStep()}
+function postStep(){const s=step;let h=`<div class="prog">${STEPS.map((_,i)=>`<i class="${i<=s?'on':''}"></i>`).join('')}</div><b>שלב ${s+1} מתוך 5: ${STEPS[s]}</b>`;
+ if(s===0)h+=`<div class="seg" id="pDeal"><button type="button" data-v="rent" aria-pressed="${P.deal==='rent'}">${ic('i-rent')}השכרה</button><button type="button" data-v="sale" aria-pressed="${P.deal==='sale'}">${ic('i-sale')}מכירה</button></div><div class="seg" id="pKind"><button type="button" data-v="apt" aria-pressed="${P.kind==='apt'}">${ic('i-rooms')}דירה</button><button type="button" data-v="com" aria-pressed="${P.kind==='com'}">${ic('i-com')}מסחרי</button></div>`;
+ if(s===1)h+=`<label class="f">עיר<select id="pCity">${CITIES.map(c=>`<option ${c===P.city?'selected':''}>${c}</option>`).join('')}</select></label><label class="f">שכונה<input id="pHood" value="${esc(P.hood)}"></label>`;
+ if(s===2)h+=`<div class="two"><label class="f">חדרים<input id="pRooms" type="number" step="0.5" inputmode="decimal" value="${esc(P.rooms)}"></label><label class="f">מ״ר<input id="pSize" type="number" inputmode="numeric" value="${esc(P.size)}"></label><label class="f">קומה<input id="pFloor" type="number" inputmode="numeric" value="${esc(P.floor)}"></label><label class="f">מחיר (₪)${P.deal==='rent'?' לחודש':''}<input id="pPrice" type="number" inputmode="numeric" value="${esc(P.price)}"></label></div><div class="two">${Object.entries(FEAT).map(([k,[n,i]])=>`<label class="chk"><input type="checkbox" class="pF" value="${k}" ${P.f.includes(k)?'checked':''}>${ic(i)}${n}</label>`).join('')}</div>`;
+ if(s===3)h+=`<label class="f">כותרת<input id="pTitle" maxlength="80" value="${esc(P.title)}" placeholder="למשל: 4 חדרים עם מרפסת סוכה"></label><label class="f">תיאור<textarea id="pDesc">${esc(P.desc)}</textarea></label><div class="two"><label class="f">טלפון לפניות<input id="pPhone" type="tel" value="${esc(P.phone)}"></label><label class="f">מייל לפניות<input id="pMail" type="email" value="${esc(P.email)}"></label></div>`;
+ if(s===4)h+=`<div class="notice"><b>${esc(P.title)}</b><div>${P.deal==='rent'?'השכרה':'מכירה'} · ${esc(P.city)}, ${esc(P.hood)} · ₪ ${nf(P.price)}</div><div>${ic('i-lock')} הפרסום חינם, ולא תשלם שום עמלה. דמי התיווך חלים רק על המחפש.</div></div>`;
+ h+=`<div class="err" id="pErr"></div><div style="display:flex;gap:10px;justify-content:space-between">${s?'<button class="btn line" id="pBack">הקודם</button>':'<span></span>'}<button class="btn ${s===4?'gold':''}" id="pNext">${s===4?'פרסום המודעה':'המשך'}</button></div>`;
+ open('פרסום מודעה בחינם',h);
+ document.querySelectorAll('#pDeal,#pKind').forEach(g=>g.onclick=e=>{const b=e.target.closest('button');if(!b)return;P[g.id==='pDeal'?'deal':'kind']=b.dataset.v;setSeg(g,b.dataset.v)});
+ if($('#pBack'))$('#pBack').onclick=()=>{step--;postStep()};
+ $('#pNext').onclick=async()=>{const er=$('#pErr');
+  if(s===1){P.city=$('#pCity').value;P.hood=$('#pHood').value.trim();if(!P.hood){er.textContent='נא למלא שכונה.';return}}
+  if(s===2){P.rooms=+$('#pRooms').value||1;P.size=+$('#pSize').value;P.floor=+$('#pFloor').value||0;P.price=+$('#pPrice').value;P.f=[...document.querySelectorAll('.pF:checked')].map(i=>i.value);if(!P.size||!P.price){er.textContent='נא למלא שטח ומחיר.';return}}
+  if(s===3){P.title=$('#pTitle').value.trim();P.desc=$('#pDesc').value.trim();P.phone=$('#pPhone').value.trim();P.email=$('#pMail').value.trim();if(P.title.length<3||!P.phone){er.textContent='נא למלא כותרת וטלפון.';return}}
+  if(s===4){$('#pNext').disabled=true;er.textContent='מפרסם…';
+   const {data,error}=await sb.from('listings').insert({deal:P.deal,kind:P.kind,city:P.city,hood:P.hood,rooms:P.rooms,size:P.size,floor:P.floor,price:P.price,features:P.f,title:P.title,description:P.desc}).select().single();
+   if(error){er.textContent=heb(error);$('#pNext').disabled=false;return}
+   const c=await sb.from('listing_contacts').insert({listing_id:data.id,phone:P.phone,email:P.email||null});
+   if(c.error){er.textContent=heb(c.error);return}
+   await loadListings();promoDlg(data.id,true);return}
+  step++;postStep()}}
+
+const INFO={terms:['תקנון','הפרסום באתר חינם לבעלי נכסים. קידום מודעה לראש התוצאות הוא שירות אופציונלי בתשלום של 30 ₪ לחודש. דמי תיווך של 500 ₪ (השכרה) או 1,000 ₪ (מכירה), כולל מע״מ, חלים על המחפש בלבד, ורק אם נחתמה עסקה בנכס שפרטיו נמסרו לו דרך האתר.'],privacy:['מדיניות פרטיות','אנחנו שומרים את פרטי ההרשמה, את מועד ההסכמה לדיוור ואת הזמנות התיווך. אפשר להסיר את עצמך מרשימת הדיוור בכל עת דרך הקישור שבכל מייל.'],access:['הצהרת נגישות','האתר נבנה עם ניגודיות גבוהה, ניווט מלא במקלדת, טקסט גדול ותמיכה בקוראי מסך.'],contact:['צור קשר','לשאלות ולבירורים אפשר לפנות אלינו.']};
+document.addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(!a)return;e.preventDefault();const v=a.dataset.act;if(v==='post')postDlg();if(v==='login')myArea();if(v==='info'){const[t,b]=INFO[a.dataset.k];open(t,`<p style="margin:0">${b}</p>`)}});
+sb.auth.onAuthStateChange((ev)=>{if(ev==='SIGNED_IN'||ev==='SIGNED_OUT')loadUser()});
+loadUser().then(loadListings);
+}
