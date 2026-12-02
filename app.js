@@ -32,7 +32,9 @@ async function loadUser(){
  if(user){const [p,o]=await Promise.all([sb.from('profiles').select('*').eq('id',user.id).maybeSingle(),sb.from('broker_orders').select('listing_id')]);profile=p.data;(o.data||[]).forEach(r=>orders.add(r.listing_id))}
  $('#loginLink').textContent=user?'האזור שלי':'כניסה / הרשמה'}
 
-function photo(a){const h=[205,25,215,35,195,45][a.id%6];const s=a.kind==='com';
+function photo(a){if(a.photos&&a.photos.length)return `<img class="ph" src="${esc(a.photos[0])}" alt="" loading="lazy" style="object-fit:cover;background:var(--stone)">`;return draw(a)}
+function gallery(a){if(!a.photos||!a.photos.length)return draw(a);return `<div class="gal">${a.photos.map((u,i)=>`<img src="${esc(u)}" alt="תמונה ${i+1} של הנכס" loading="${i?'lazy':'eager'}">`).join('')}</div>${a.photos.length>1?`<div class="demo" style="text-align:center">${a.photos.length} תמונות · החליקו לצפייה</div>`:''}`}
+function draw(a){const h=[205,25,215,35,195,45][a.id%6];const s=a.kind==='com';
 return `<svg class="ph" viewBox="0 0 320 200" aria-hidden="true"><defs><linearGradient id="g${a.id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="hsl(${h} 45% 70%)"/><stop offset="1" stop-color="hsl(${h} 40% 88%)"/></linearGradient></defs><rect width="320" height="200" fill="url(#g${a.id})"/><rect x="${s?40:70}" y="${s?80:50}" width="${s?240:180}" height="${s?120:150}" fill="#ecdcb8"/><rect x="${s?40:70}" y="${s?80:50}" width="${s?240:180}" height="8" fill="#c7aa70"/>${s?'<path d="M50 120h220v60H50Z" fill="#2a3560"/><path d="M40 88h240l-10 20H50Z" fill="#b8892f"/>':[0,1,2].map(r=>[0,1,2].map(c=>`<path d="M${92+c*50} ${105+r*42}v-14a9 9 0 0 1 18 0v14Z" fill="${(r+c+a.id)%3?'#2a3560':'#ffd27a'}"/>`).join('')).join('')}<rect y="196" width="320" height="4" fill="#3b3326"/></svg>`}
 
 function render(){
@@ -59,7 +61,7 @@ function open(title,html){$('#dlgT').textContent=title;$('#dlgB').innerHTML=html
 dlg.addEventListener('click',e=>{if(e.target.closest('[data-close]')||e.target===dlg)dlg.close()});
 
 function showAd(id){const a=L.find(x=>x.id===id);if(!a)return;
- open(a.title,`${photo(a)}<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div class="price" style="font-size:28px">${priceTxt(a)}</div><span class="tag ${a.deal==='sale'?'s':''}">${a.deal==='rent'?'השכרה':'מכירה'}${a.kind==='com'?' · מסחרי':''}</span></div>
+ open(a.title,`${gallery(a)}<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div class="price" style="font-size:28px">${priceTxt(a)}</div><span class="tag ${a.deal==='sale'?'s':''}">${a.deal==='rent'?'השכרה':'מכירה'}${a.kind==='com'?' · מסחרי':''}</span></div>
  <div class="meta" style="font-size:16px">${esc(a.city)}, שכונת ${esc(a.hood)}. הכתובת המדויקת נמסרת עם פרטי הקשר.</div>
  <div class="feat">${a.kind==='apt'?`<div>${ic('i-rooms')}${+a.rooms} חדרים</div>`:''}<div>${ic('i-size')}${a.size} מ״ר</div><div>${ic('i-floor')}קומה ${a.floor||'קרקע'}</div>${a.features.filter(k=>FEAT[k]).map(k=>`<div>${ic(FEAT[k][1])}${FEAT[k][0]}</div>`).join('')}</div>
  <p style="margin:0;white-space:pre-line">${esc(a.description)}</p>
@@ -139,11 +141,12 @@ async function myArea(){if(!user){authDlg();return}
  const ST={active:'פעילה',rented:'הושכרה',sold:'נמכרה',removed:'הוסרה'};
  $('#dlgB').innerHTML=`<div class="feat" style="grid-template-columns:1fr"><div>${ic('i-user')}${esc(profile?.full_name||user.email)} · ${esc(user.email)}</div></div>
  <b>המודעות שלי</b>${(mine.data||[]).map(a=>`<div class="mine ${promoted(a)?'promo':''}"><div><b>${esc(a.title)}</b><div class="demo">${esc(a.city)} · ${ST[a.status]} ${promoted(a)?'· מקודמת עד '+new Date(a.promoted_until).toLocaleDateString('he-IL'):''}</div></div>
-  ${a.status==='active'?`<div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn line" data-bump="${a.id}">הקפצה חינם</button>${pend.has(a.id)?'<span class="tag">קידום ממתין לתשלום</span>':`<button class="btn gold" data-promo="${a.id}">${ic('i-star')}קידום – ${PROMO_PRICE} ₪ לחודש</button>`}<button class="btn line" data-done="${a.id}" data-deal="${a.deal}">${a.deal==='rent'?'הושכרה':'נמכרה'}</button></div>`:''}</div>`).join('')||'<div class="demo">עדיין לא פרסמת מודעות.</div>'}
+  ${a.status==='active'?`<div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn line" data-photos="${a.id}">${ic('i-size')}תמונות (${(a.photos||[]).length})</button><button class="btn line" data-bump="${a.id}">הקפצה חינם</button>${pend.has(a.id)?'<span class="tag">קידום ממתין לתשלום</span>':`<button class="btn gold" data-promo="${a.id}">${ic('i-star')}קידום – ${PROMO_PRICE} ₪ לחודש</button>`}<button class="btn line" data-done="${a.id}" data-deal="${a.deal}">${a.deal==='rent'?'הושכרה':'נמכרה'}</button></div>`:''}</div>`).join('')||'<div class="demo">עדיין לא פרסמת מודעות.</div>'}
  <b>הזמנות תיווך שאישרתי</b>${(ord.data||[]).map(o=>`<div class="mine"><div>${ic('i-fee')} <b>${esc(o.listings?.title||'')}</b><div class="demo">${nf(o.fee)} ₪ רק אם נסגרה עסקה · ${({open:'פתוחה',closed_deal:'נסגרה עסקה',no_deal:'לא נסגרה עסקה',paid:'שולם, תודה!'})[o.status]}</div></div>${o.status==='open'?`<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn gold" data-closed="${o.id}" data-deal="${o.deal}">נסגרה עסקה – לתשלום ${nf(o.fee)} ₪</button><button class="btn line" data-nodeal="${o.id}">לא נסגרה עסקה</button></div>`:o.status==='closed_deal'?`<a class="btn gold" href="${PAY[o.deal]}" target="_blank" rel="noopener">לתשלום ${nf(o.fee)} ₪</a>`:''}</div>`).join('')||'<div class="demo">עדיין לא אישרת הזמנות.</div>'}
  <button class="btn line" id="logout">יציאה</button>`;
  $('#logout').onclick=async()=>{await sb.auth.signOut();await loadUser();dlg.close();toast('יצאת מהחשבון')}}
 $('#dlgB').addEventListener('click',async e=>{
+ const ph=e.target.closest('[data-photos]');if(ph){photosDlg(+ph.dataset.photos);return}
  const b=e.target.closest('[data-bump]'),p=e.target.closest('[data-promo]'),d=e.target.closest('[data-done]'),cl=e.target.closest('[data-closed]'),nd=e.target.closest('[data-nodeal]');
  if(cl){const w=window.open(PAY[cl.dataset.deal],'_blank');const {error}=await sb.from('broker_orders').update({status:'closed_deal'}).eq('id',+cl.dataset.closed);if(error)toast(heb(error));else{if(!w)location.href=PAY[cl.dataset.deal];myArea()}}
  if(nd){await sb.from('broker_orders').update({status:'no_deal'}).eq('id',+nd.dataset.nodeal);toast('עודכן. לא תחויב/י.');myArea()}
@@ -163,17 +166,40 @@ function promoDlg(id,fresh){const a=L.find(x=>x.id===id)||{title:''};
   const amount=PROMO_PRICE*months;
   $('#dlgB').innerHTML=`<div class="reveal"><b>בקשת הקידום נשמרה (מס׳ ${data.id})</b><div>סכום לתשלום: ${amount} ₪</div><a class="btn gold" href="${PAY.promo}" target="_blank" rel="noopener">${ic('i-star')}מעבר לתשלום מאובטח ב-Upay</a><div class="demo">אחרי שהתשלום יאושר, המודעה תעלה לראש התוצאות.</div></div>`}}
 
+const MAXP=10;
+async function shrink(f){if(!/^image\//.test(f.type))throw new Error('type');
+ const bmp=await createImageBitmap(f).catch(()=>null);if(!bmp)return f;
+ const m=1600,k=Math.min(1,m/Math.max(bmp.width,bmp.height)),c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);
+ c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(b=>r(b||f),'image/jpeg',.82))}
+async function uploadPhotos(files,onp){const out=[];let i=0;
+ for(const f of files){i++;onp&&onp(i,files.length);const b=await shrink(f);const path=`${user.id}/${Date.now().toString(36)}-${Math.random().toString(36).slice(2,8)}.jpg`;
+  const {error}=await sb.storage.from('listing-photos').upload(path,b,{contentType:'image/jpeg',cacheControl:'31536000'});if(error)throw error;
+  out.push(sb.storage.from('listing-photos').getPublicUrl(path).data.publicUrl)}return out}
+function photoPicker(id,cur){return `<div class="f">תמונות (עד ${MAXP})<div class="thumbs" id="${id}T">${cur.map((u,i)=>`<span class="th"><img src="${esc(u)}" alt=""><button type="button" data-rmold="${i}" aria-label="הסרת תמונה">×</button></span>`).join('')}</div><label class="btn line" style="justify-content:center;width:100%">${ic('i-size')}הוספת תמונות<input type="file" id="${id}" accept="image/*" multiple hidden></label><div class="demo">אפשר לבחור כמה תמונות יחד. התמונות מוקטנות אוטומטית.</div></div>`}
+function bindPicker(id,state){const inp=$('#'+id),T=$('#'+id+'T');
+ const draw=()=>{T.innerHTML=state.old.map((u,i)=>`<span class="th"><img src="${esc(u)}" alt=""><button type="button" data-rmold="${i}" aria-label="הסרת תמונה">×</button></span>`).join('')+state.add.map((f,i)=>`<span class="th"><img src="${URL.createObjectURL(f)}" alt=""><button type="button" data-rmnew="${i}" aria-label="הסרת תמונה">×</button></span>`).join('')};
+ inp.onchange=()=>{const room=MAXP-state.old.length-state.add.length;const fs=[...inp.files].filter(f=>/^image\//.test(f.type));if(fs.length>room)toast('אפשר עד '+MAXP+' תמונות');state.add.push(...fs.slice(0,Math.max(0,room)));inp.value='';draw()};
+ T.onclick=e=>{const o=e.target.closest('[data-rmold]'),n=e.target.closest('[data-rmnew]');if(o)state.old.splice(+o.dataset.rmold,1);if(n)state.add.splice(+n.dataset.rmnew,1);if(o||n)draw()};draw()}
+async function photosDlg(id){const {data:a}=await sb.from('listings').select('id,title,photos').eq('id',id).single();if(!a)return;
+ const state={old:[...(a.photos||[])],add:[]};
+ open('תמונות המודעה',`<b>${esc(a.title)}</b>${photoPicker('mpF',[])}<div class="err" id="mpErr"></div><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn gold" id="mpGo">שמירה</button><button class="btn line" id="mpBack">חזרה</button></div>`);
+ bindPicker('mpF',state);$('#mpBack').onclick=()=>myArea();
+ $('#mpGo').onclick=async()=>{const er=$('#mpErr');$('#mpGo').disabled=true;
+  try{const up=await uploadPhotos(state.add,(i,n)=>er.textContent=`מעלה תמונה ${i} מתוך ${n}…`);
+   const {error}=await sb.from('listings').update({photos:[...state.old,...up]}).eq('id',id);if(error)throw error;
+   toast('התמונות נשמרו');await loadListings();myArea()}catch(e){er.textContent='העלאת התמונות נכשלה. נסו שוב.';$('#mpGo').disabled=false}}}
 const P={};let step=0;
 const STEPS=['סוג הנכס','מיקום','פרטים','תיאור ויצירת קשר','אישור'];
-function postDlg(){if(!user){authDlg(postDlg);return}if(needProfile(postDlg))return;step=0;Object.assign(P,{deal:'rent',kind:'apt',city:CITIES[0],hood:'',rooms:3,size:'',floor:'',price:'',f:[],title:'',desc:'',phone:profile?.phone||'',email:user.email});postStep()}
+function postDlg(){if(!user){authDlg(postDlg);return}if(needProfile(postDlg))return;step=0;Object.assign(P,{files:[],deal:'rent',kind:'apt',city:CITIES[0],hood:'',rooms:3,size:'',floor:'',price:'',f:[],title:'',desc:'',phone:profile?.phone||'',email:user.email});postStep()}
 function postStep(){const s=step;let h=`<div class="prog">${STEPS.map((_,i)=>`<i class="${i<=s?'on':''}"></i>`).join('')}</div><b>שלב ${s+1} מתוך 5: ${STEPS[s]}</b>`;
  if(s===0)h+=`<div class="seg" id="pDeal"><button type="button" data-v="rent" aria-pressed="${P.deal==='rent'}">${ic('i-rent')}השכרה</button><button type="button" data-v="sale" aria-pressed="${P.deal==='sale'}">${ic('i-sale')}מכירה</button></div><div class="seg" id="pKind"><button type="button" data-v="apt" aria-pressed="${P.kind==='apt'}">${ic('i-rooms')}דירה</button><button type="button" data-v="com" aria-pressed="${P.kind==='com'}">${ic('i-com')}מסחרי</button></div>`;
  if(s===1)h+=`<label class="f">עיר<select id="pCity">${CITIES.map(c=>`<option ${c===P.city?'selected':''}>${c}</option>`).join('')}</select></label><label class="f">שכונה<input id="pHood" value="${esc(P.hood)}"></label>`;
  if(s===2)h+=`<div class="two"><label class="f">חדרים<input id="pRooms" type="number" step="0.5" inputmode="decimal" value="${esc(P.rooms)}"></label><label class="f">מ״ר<input id="pSize" type="number" inputmode="numeric" value="${esc(P.size)}"></label><label class="f">קומה<input id="pFloor" type="number" inputmode="numeric" value="${esc(P.floor)}"></label><label class="f">מחיר (₪)${P.deal==='rent'?' לחודש':''}<input id="pPrice" type="number" inputmode="numeric" value="${esc(P.price)}"></label></div><div class="two">${Object.entries(FEAT).map(([k,[n,i]])=>`<label class="chk"><input type="checkbox" class="pF" value="${k}" ${P.f.includes(k)?'checked':''}>${ic(i)}${n}</label>`).join('')}</div>`;
- if(s===3)h+=`<label class="f">כותרת<input id="pTitle" maxlength="80" value="${esc(P.title)}" placeholder="למשל: 4 חדרים עם מרפסת סוכה"></label><label class="f">תיאור<textarea id="pDesc">${esc(P.desc)}</textarea></label><div class="two"><label class="f">טלפון לפניות<input id="pPhone" type="tel" value="${esc(P.phone)}"></label><label class="f">מייל לפניות<input id="pMail" type="email" value="${esc(P.email)}"></label></div>`;
- if(s===4)h+=`<div class="notice"><b>${esc(P.title)}</b><div>${P.deal==='rent'?'השכרה':'מכירה'} · ${esc(P.city)}, ${esc(P.hood)} · ₪ ${nf(P.price)}</div><div>${ic('i-lock')} הפרסום חינם, ולא תשלם שום עמלה. דמי התיווך חלים רק על המחפש.</div></div>`;
+ if(s===3)h+=`<label class="f">כותרת<input id="pTitle" maxlength="80" value="${esc(P.title)}" placeholder="למשל: 4 חדרים עם מרפסת סוכה"></label><label class="f">תיאור<textarea id="pDesc">${esc(P.desc)}</textarea></label>${photoPicker('pPh',[])}<div class="two"><label class="f">טלפון לפניות<input id="pPhone" type="tel" value="${esc(P.phone)}"></label><label class="f">מייל לפניות<input id="pMail" type="email" value="${esc(P.email)}"></label></div>`;
+ if(s===4)h+=`<div class="notice"><b>${esc(P.title)}</b><div>${P.deal==='rent'?'השכרה':'מכירה'} · ${esc(P.city)}, ${esc(P.hood)} · ₪ ${nf(P.price)}</div>${P.files.length?`<div>${P.files.length} תמונות יועלו עם המודעה</div>`:'<div>בלי תמונות – אפשר להוסיף אחר כך באזור האישי</div>'}<div>${ic('i-lock')} הפרסום חינם, ולא תשלם שום עמלה. דמי התיווך חלים רק על המחפש.</div></div>`;
  h+=`<div class="err" id="pErr"></div><div style="display:flex;gap:10px;justify-content:space-between">${s?'<button class="btn line" id="pBack">הקודם</button>':'<span></span>'}<button class="btn ${s===4?'gold':''}" id="pNext">${s===4?'פרסום המודעה':'המשך'}</button></div>`;
  open('פרסום מודעה בחינם',h);
+ if(s===3)bindPicker('pPh',P.pst||(P.pst={old:[],add:P.files}));
  document.querySelectorAll('#pDeal,#pKind').forEach(g=>g.onclick=e=>{const b=e.target.closest('button');if(!b)return;P[g.id==='pDeal'?'deal':'kind']=b.dataset.v;setSeg(g,b.dataset.v)});
  if($('#pBack'))$('#pBack').onclick=()=>{step--;postStep()};
  $('#pNext').onclick=async()=>{const er=$('#pErr');
@@ -181,7 +207,8 @@ function postStep(){const s=step;let h=`<div class="prog">${STEPS.map((_,i)=>`<i
   if(s===2){P.rooms=+$('#pRooms').value||1;P.size=+$('#pSize').value;P.floor=+$('#pFloor').value||0;P.price=+$('#pPrice').value;P.f=[...document.querySelectorAll('.pF:checked')].map(i=>i.value);if(!P.size||!P.price){er.textContent='נא למלא שטח ומחיר.';return}}
   if(s===3){P.title=$('#pTitle').value.trim();P.desc=$('#pDesc').value.trim();P.phone=$('#pPhone').value.trim();P.email=$('#pMail').value.trim();if(P.title.length<3||!P.phone){er.textContent='נא למלא כותרת וטלפון.';return}}
   if(s===4){$('#pNext').disabled=true;er.textContent='מפרסם…';
-   const {data,error}=await sb.from('listings').insert({deal:P.deal,kind:P.kind,city:P.city,hood:P.hood,rooms:P.rooms,size:P.size,floor:P.floor,price:P.price,features:P.f,title:P.title,description:P.desc}).select().single();
+   let photos=[];if(P.files.length){try{photos=await uploadPhotos(P.files,(i,n)=>er.textContent=`מעלה תמונה ${i} מתוך ${n}…`)}catch(e){er.textContent='העלאת התמונות נכשלה. נסו שוב, או חזרו שלב אחד אחורה והסירו את התמונות.';$('#pNext').disabled=false;return}er.textContent='מפרסם…'}
+   const {data,error}=await sb.from('listings').insert({photos,deal:P.deal,kind:P.kind,city:P.city,hood:P.hood,rooms:P.rooms,size:P.size,floor:P.floor,price:P.price,features:P.f,title:P.title,description:P.desc}).select().single();
    if(error){er.textContent=heb(error);$('#pNext').disabled=false;return}
    const c=await sb.from('listing_contacts').insert({listing_id:data.id,phone:P.phone,email:P.email||null});
    if(c.error){er.textContent=heb(c.error);return}
