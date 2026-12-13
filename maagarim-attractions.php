@@ -7,6 +7,14 @@
  */
 if ( ! defined( 'ABSPATH' ) ) exit;
 
+// Bypass PMPro membership restriction for the attractions page
+add_filter( 'pmpro_has_membership_access_filter', function( $hasaccess, $post, $user, $levels ) {
+    if ( $post && ( $post->post_name === 'attractions' || $post->ID === 7561 ) ) {
+        return [ true, $levels ];
+    }
+    return $hasaccess;
+}, 10, 4 );
+
 // ════════════════════════════════════════════════════════════════════════════
 
 define( 'MG_ATR_CATS', [
