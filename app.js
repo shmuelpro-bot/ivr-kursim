@@ -19,8 +19,8 @@ const promoted=a=>a.promoted_until&&new Date(a.promoted_until)>new Date();
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),3200)};
 const heb=e=>{const m=(e&&e.message)||'';if(/already registered/i.test(m))return 'המייל הזה כבר רשום. נסו להתחבר.';if(/Invalid login/i.test(m))return 'מייל או סיסמה שגויים.';if(/not confirmed/i.test(m))return 'צריך לאשר את המייל קודם. בדקו את תיבת הדואר.';if(/Password/i.test(m))return 'הסיסמה צריכה להכיל לפחות 6 תווים.';return m||'אירעה שגיאה, נסו שוב.'};
 const cityOpts='<option value="all">כל הערים</option>'+CITIES.map(c=>`<option>${c}</option>`).join('');
-$('#hCity').innerHTML=cityOpts;$('#fCity').innerHTML=cityOpts;
-$('#fFeat').innerHTML='<div class="f" style="font-size:14px;font-weight:500;color:var(--soft)">מאפיינים</div>'+Object.entries(FEAT).map(([k,[n,i]])=>`<label class="chk"><input type="checkbox" value="${k}">${ic(i)}${n}</label>`).join('');
+$('#fCity').innerHTML=cityOpts;
+$('#fFeat').innerHTML=Object.entries(FEAT).map(([k,[n,i]])=>`<label class="chk"><input type="checkbox" value="${k}">${ic(i)}${n}</label>`).join('');
 
 async function loadListings(){
  $('#grid').innerHTML='<div class="empty">טוען מודעות…</div>';
@@ -41,7 +41,7 @@ function render(){
  let r=L.filter(a=>(st.deal==='all'||a.deal===st.deal)&&(st.kind==='all'||a.kind===st.kind)&&(st.city==='all'||a.city===st.city)&&a.rooms>=st.rooms&&(!st.max||a.price<=st.max)&&st.feat.every(f=>a.features.includes(f)));
  const by=st.sort==='up'?(a,b)=>a.price-b.price:st.sort==='down'?(a,b)=>b.price-a.price:(a,b)=>new Date(b.bumped_at)-new Date(a.bumped_at);
  r.sort((a,b)=>(promoted(b)-promoted(a))||by(a,b));
- $('#count').textContent=r.length+' מודעות';
+ $('#count').textContent=r.length===1?'מודעה אחת':r.length+' מודעות';$('#fGo span').textContent=r.length===1?'הצגת מודעה אחת':r.length?'הצגת '+r.length+' מודעות':'אין מודעות מתאימות';
  $('#grid').innerHTML=r.length?r.map(a=>`<button class="card ${promoted(a)?'promo':''}" data-id="${a.id}">${promoted(a)?`<span class="pbadge">${ic('i-star')}מקודם</span>`:''}${photo(a)}<div class="cb"><div><span class="tag ${a.deal==='sale'?'s':''}">${a.deal==='rent'?'השכרה':'מכירה'}</span> ${a.kind==='com'?'<span class="tag">מסחרי</span>':''} ${a.is_demo?'<span class="tag">לדוגמה</span>':''}</div><div class="price">${priceTxt(a)}</div><b>${esc(a.title)}</b><div class="meta"><span>${esc(a.city)}, ${esc(a.hood)}</span></div><div class="meta">${a.kind==='apt'?`<span>${ic('i-rooms')}${+a.rooms} חד׳</span>`:''}<span>${ic('i-size')}${a.size} מ״ר</span><span>${ic('i-floor')}קומה ${a.floor||'קרקע'}</span></div></div></button>`).join(''):'<div class="empty">לא נמצאו מודעות שמתאימות לחיפוש. נסו להסיר כמה מסננים.</div>'}
 function setSeg(el,v){el.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v||b.dataset.deal===v))}
 function syncFilters(){setSeg($('#fDeal'),st.deal);$('#fKind').value=st.kind;$('#fCity').value=st.city;$('#fRooms').value=st.rooms;$('#fMax').value=st.max||'';document.querySelectorAll('#fFeat input').forEach(i=>i.checked=st.feat.includes(i.value));$('#sort').value=st.sort;render()}
@@ -51,9 +51,8 @@ $('#fRooms').onchange=e=>{st.rooms=+e.target.value;render()};$('#fMax').oninput=
 $('#fFeat').onchange=()=>{st.feat=[...document.querySelectorAll('#fFeat input:checked')].map(i=>i.value);render()};
 $('#sort').onchange=e=>{st.sort=e.target.value;render()};
 $('#fReset').onclick=()=>{Object.assign(st,{deal:'all',kind:'all',city:'all',rooms:0,max:0,feat:[]});syncFilters()};
-let hDeal='rent';
-document.querySelector('#heroSearch .seg').onclick=e=>{const b=e.target.closest('button');if(b){hDeal=b.dataset.deal;setSeg(e.currentTarget,hDeal)}};
-$('#heroSearch').onsubmit=e=>{e.preventDefault();Object.assign(st,{deal:hDeal,kind:'all',city:$('#hCity').value,rooms:+$('#hRooms').value,max:+$('#hMax').value||0,feat:[]});syncFilters();$('#board').scrollIntoView({behavior:'smooth'})};
+$('#heroSearch').onsubmit=e=>{e.preventDefault();$('#board').scrollIntoView({behavior:'smooth'})};
+{const n=$('#nav'),m=$('#menuBtn'),set=o=>{n.classList.toggle('open',o);m.setAttribute('aria-expanded',o)};m.onclick=()=>set(!n.classList.contains('open'));n.addEventListener('click',e=>{if(e.target.closest('a'))set(false)})}
 document.querySelectorAll('.cat[data-cat]').forEach(c=>c.onclick=()=>{const v=c.dataset.cat;Object.assign(st,v==='com'?{deal:'all',kind:'com'}:{deal:v,kind:'apt'});syncFilters();$('#board').scrollIntoView({behavior:'smooth'})});
 
 const dlg=$('#dlg');

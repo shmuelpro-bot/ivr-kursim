@@ -70,8 +70,7 @@ textarea{min-height:96px;resize:vertical}
 .cat:hover{transform:translateY(-3px)}
 .cat .ic{width:48px;height:48px;color:var(--blue)}
 .cat small{font-weight:400;color:var(--soft);font-size:13px}
-.board{display:grid;grid-template-columns:260px minmax(0,1fr);gap:24px;margin-top:20px;align-items:start}
-.filters{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:12px;position:sticky;top:84px}
+.board{margin-top:20px}
 .chk{display:flex;gap:8px;align-items:center;min-height:36px;cursor:pointer}
 .chk input{width:20px;min-height:20px;accent-color:var(--blue)}
 .bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
@@ -121,12 +120,17 @@ dialog::backdrop{background:rgba(10,16,34,.6)}
 .card{position:relative}.card.promo{border:2px solid var(--gold);box-shadow:0 10px 30px -18px rgba(184,137,47,.8)}
 .pbadge{position:absolute;top:10px;inset-inline-start:10px;z-index:1;display:flex;gap:4px;align-items:center;background:var(--gold);color:#1a1405;font-weight:700;font-size:13px;padding:4px 10px;border-radius:99px}.pbadge .ic{width:16px;height:16px}.pbadge .ic .g{stroke:#1a1405}
 .mine{border:1px solid var(--line);border-radius:14px;padding:12px;display:grid;gap:10px}.mine.promo{border-color:var(--gold)}
+.menu{display:none;align-items:center;gap:8px;min-height:44px;margin-inline-start:auto;padding:0 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font-weight:700;cursor:pointer}
+.feats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px;border-top:1px solid var(--line);padding-top:8px}.feats .chk{min-height:44px;font-size:15px}.feats .chk input{flex:none;padding:0}
+.clr{border:0;background:none;min-height:44px;color:var(--soft);text-decoration:underline;cursor:pointer}
+#heroSearch,#board{scroll-margin-top:100px}
 .toast{position:fixed;bottom:20px;inset-inline-start:50%;transform:translateX(50%);background:var(--deep);color:#fff;padding:12px 20px;border-radius:12px;z-index:99;opacity:0;transition:opacity .3s;pointer-events:none}
 .toast.on{opacity:1}
 .demo{font-size:13px;color:var(--soft)}
-@media(max-width:900px){.board{grid-template-columns:1fr}.filters{position:static}.cats{grid-template-columns:repeat(3,minmax(0,1fr))}footer .cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:700px){.hero .wrap,.steps,.banners{grid-template-columns:1fr}.hero .pic{order:-1}nav{width:100%;margin:0}nav a{padding:8px 10px;font-size:15px}.feat,.cta{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:460px){.cats{grid-template-columns:repeat(2,minmax(0,1fr))}.search,.two{grid-template-columns:1fr}.cta{grid-template-columns:1fr}footer .cols{grid-template-columns:1fr}}
+@media(max-width:900px){.cats{grid-template-columns:repeat(3,minmax(0,1fr))}footer .cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.hero .wrap,.steps,.banners{grid-template-columns:1fr}.hero .pic{order:-1}.feat,.cta{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:460px){.cats{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:1fr}.cta{grid-template-columns:1fr}footer .cols{grid-template-columns:1fr}}
+@media(max-width:900px){.menu{display:inline-flex}.top nav{display:none;width:100%;margin:0;flex-direction:column;align-items:stretch}.top nav.open{display:flex}.top nav a{min-height:44px;border-top:1px solid var(--line);border-radius:0}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @keyframes glow{50%{opacity:.55}}.win{animation:glow 4s ease-in-out infinite}
 </style>
@@ -166,8 +170,9 @@ dialog::backdrop{background:rgba(10,16,34,.6)}
    <svg class="ic" style="width:42px;height:42px" viewBox="0 0 48 48"><path d="M6 22 24 7l18 15"/><path d="M10 19v22h28V19"/><path d="M20 41V29a4 4 0 0 1 8 0v12" class="g"/></svg>
    <span>בית נאמן<small>לוח הנדל״ן של הציבור החרדי</small></span>
   </a>
-  <nav>
-   <a href="#board">חיפוש דירה</a>
+  <button class="menu" id="menuBtn" type="button" aria-expanded="false" aria-controls="nav"><svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 14h32M8 34h32"/><path d="M8 24h32" class="g"/></svg>תפריט</button>
+  <nav id="nav">
+   <a href="#heroSearch">חיפוש דירה</a>
    <a href="#" data-act="post">פרסום מודעה</a>
    <a href="#how">איך זה עובד</a>
    <a class="ext" href="https://maagarim-dirot.co.il/" target="_blank" rel="noopener">מאגרים – דירות לשבת ונופש</a>
@@ -183,15 +188,19 @@ dialog::backdrop{background:rgba(10,16,34,.6)}
   <div>
    <h1>הדירה הבאה שלכם, בשכונה שלכם</h1>
    <p class="lead">השכרה ומכירה של דירות ונכסים בכל הארץ. מפרסמים בחינם, מחפשים בחינם, ומשלמים דמי תיווך רק אם נסגרה עסקה.</p>
-   <form class="search" id="heroSearch">
-    <div class="seg full" role="group" aria-label="סוג עסקה">
-     <button type="button" data-deal="rent" aria-pressed="true"><svg class="ic"><use href="#i-rent"/></svg>השכרה</button>
-     <button type="button" data-deal="sale" aria-pressed="false"><svg class="ic"><use href="#i-sale"/></svg>מכירה</button>
+   <form class="search" id="heroSearch" aria-label="חיפוש דירה">
+    <div class="seg full" role="group" aria-label="סוג עסקה" id="fDeal">
+     <button type="button" data-v="all" aria-pressed="true">הכל</button>
+     <button type="button" data-v="rent" aria-pressed="false"><svg class="ic"><use href="#i-rent"/></svg>השכרה</button>
+     <button type="button" data-v="sale" aria-pressed="false"><svg class="ic"><use href="#i-sale"/></svg>מכירה</button>
     </div>
-    <label class="f">עיר<select id="hCity"></select></label>
-    <label class="f">חדרים (לפחות)<select id="hRooms"><option value="0">הכל</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
-    <label class="f full">מחיר מקסימלי (₪)<input id="hMax" type="number" inputmode="numeric" placeholder="ללא הגבלה"></label>
-    <button class="btn full" style="justify-content:center"><svg class="ic"><use href="#i-search"/></svg>חיפוש</button>
+    <label class="f">עיר<select id="fCity"></select></label>
+    <label class="f">סוג נכס<select id="fKind"><option value="all">הכל</option><option value="apt">דירה</option><option value="com">מסחרי</option></select></label>
+    <label class="f">חדרים (לפחות)<select id="fRooms"><option value="0">הכל</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+    <label class="f">מחיר מקסימלי (₪)<input id="fMax" type="number" inputmode="numeric" placeholder="ללא הגבלה"></label>
+    <div class="full feats" id="fFeat" role="group" aria-label="מאפיינים"></div>
+    <button class="btn full" id="fGo" style="justify-content:center"><svg class="ic"><use href="#i-search"/></svg><span>חיפוש</span></button>
+    <button class="clr full" id="fReset" type="button">ניקוי החיפוש</button>
    </form>
    <div class="free"><span><svg class="ic"><use href="#i-pen"/></svg>פרסום חינם</span><span><svg class="ic"><use href="#i-search"/></svg>חיפוש חינם</span><span><svg class="ic"><use href="#i-lock"/></svg>משלמים רק אם סגרתם</span></div>
   </div>
@@ -261,21 +270,8 @@ dialog::backdrop{background:rgba(10,16,34,.6)}
  <div class="wrap">
   <h2 style="font-size:clamp(28px,3.4vw,40px)">לוח המודעות</h2>
   <div class="board">
-   <aside class="filters" aria-label="מסננים">
-    <div class="seg" role="group" aria-label="סוג עסקה" id="fDeal">
-     <button type="button" data-v="all" aria-pressed="true">הכל</button>
-     <button type="button" data-v="rent" aria-pressed="false">השכרה</button>
-     <button type="button" data-v="sale" aria-pressed="false">מכירה</button>
-    </div>
-    <label class="f">סוג נכס<select id="fKind"><option value="all">הכל</option><option value="apt">דירה</option><option value="com">מסחרי</option></select></label>
-    <label class="f">עיר<select id="fCity"></select></label>
-    <label class="f">חדרים (לפחות)<select id="fRooms"><option value="0">הכל</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
-    <label class="f">מחיר מקסימלי (₪)<input id="fMax" type="number" inputmode="numeric" placeholder="ללא הגבלה"></label>
-    <div id="fFeat"></div>
-    <button class="btn line" id="fReset" type="button" style="justify-content:center">ניקוי מסננים</button>
-   </aside>
    <div>
-    <div class="bar"><span id="count" aria-live="polite"></span>
+    <div class="bar"><span><span id="count" aria-live="polite"></span> · <a href="#heroSearch">שינוי החיפוש</a></span>
      <label class="f" style="flex-direction:row;display:flex;align-items:center;gap:8px">מיון<select id="sort" style="width:auto"><option value="new">החדשות ביותר</option><option value="up">מחיר: מהנמוך</option><option value="down">מחיר: מהגבוה</option></select></label>
     </div>
     <div class="grid" id="grid"></div>
@@ -316,5 +312,5 @@ dialog::backdrop{background:rgba(10,16,34,.6)}
 <div class="toast" id="toast" role="status"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 </body>
