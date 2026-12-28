@@ -28,8 +28,9 @@ async function loadListings(){
  if(error){$('#grid').innerHTML='<div class="empty">לא הצלחנו לטעון את המודעות. נסו לרענן את הדף.</div>';return}
  L=data;render()}
 async function loadUser(){
- const {data:{session}}=await sb.auth.getSession();user=session?.user||null;profile=null;orders=new Set();
- if(user){const [p,o]=await Promise.all([sb.from('profiles').select('*').eq('id',user.id).maybeSingle(),sb.from('broker_orders').select('listing_id')]);profile=p.data;(o.data||[]).forEach(r=>orders.add(r.listing_id))}
+ const {data:{session}}=await sb.auth.getSession(),u=session?.user||null;let pr=null,or=new Set();
+ if(u){const [p,o]=await Promise.all([sb.from('profiles').select('*').eq('id',u.id).maybeSingle(),sb.from('broker_orders').select('listing_id')]);pr=p.data;(o.data||[]).forEach(r=>or.add(r.listing_id))}
+ user=u;profile=pr;orders=or;
  $('#loginLink').textContent=user?'האזור שלי':'כניסה / הרשמה'}
 
 function photo(a){if(a.photos&&a.photos.length)return `<img class="ph" src="${esc(a.photos[0])}" alt="" loading="lazy" style="object-fit:cover;background:var(--stone)">`;return draw(a)}
@@ -80,34 +81,36 @@ async function register(errSel){const n=$('#rName').value.trim(),p=$('#rPhone').
  await loadUser();return true}
 function loginFields(){return `<div class="two"><label class="f">מייל<input id="lMail" type="email" autocomplete="email"></label><label class="f">סיסמה<input id="lPass" type="password" autocomplete="current-password"></label></div>`}
 async function login(errSel){const er=$(errSel);er.textContent='מתחבר…';const {error}=await sb.auth.signInWithPassword({email:$('#lMail').value.trim(),password:$('#lPass').value});if(error){er.textContent=heb(error);return false}await loadUser();return true}
-const gBtn=()=>`<button type="button" class="btn line gbtn" data-google style="justify-content:center;width:100%"><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.7 13.2l7.8 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 7l7.5 5.8c4.4-4 6.8-10 6.8-17.3z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.3.8-4.7l-7.8-6.1C1 16.5 0 20.1 0 24s1 7.5 2.7 10.8l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.9 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.8 6.1C6.6 42.6 14.6 48 24 48z"/></svg>המשך עם Google</button><div class="demo" style="text-align:center">או עם מייל וסיסמה</div>`;
-async function googleLogin(){try{sessionStorage.setItem('bn_after',location.hash||'')}catch(e){}await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+'/'}})}
+const gBtn=()=>`<button type="button" class="btn line gbtn" data-google style="justify-content:center;width:100%"><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.7 13.2l7.8 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 7l7.5 5.8c4.4-4 6.8-10 6.8-17.3z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.3.8-4.7l-7.8-6.1C1 16.5 0 20.1 0 24s1 7.5 2.7 10.8l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.9 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.8 6.1C6.6 42.6 14.6 48 24 48z"/></svg>המשך עם Google</button>`;
+let pending=null; // לאן לחזור אחרי הכניסה עם גוגל
+async function googleLogin(){try{sessionStorage.setItem('bn_after',JSON.stringify({...pending,at:Date.now()}))}catch(e){}const {error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+'/'}});if(error)toast(heb(error))}
+function takePending(){let v=null;try{v=JSON.parse(sessionStorage.getItem('bn_after')||'null');sessionStorage.removeItem('bn_after')}catch(e){}return v&&Date.now()-v.at<36e5?v:null}
 document.addEventListener('click',e=>{if(e.target.closest('[data-google]')){e.preventDefault();googleLogin()}});
-function authBlock(){return gBtn()+`<div class="seg" id="authTabs"><button type="button" data-v="reg" aria-pressed="true">הרשמה</button><button type="button" data-v="log" aria-pressed="false">יש לי חשבון</button></div><div id="authBody">${regFields()}</div>`}
+function authBlock(note,extra){return gBtn()+`<div class="demo" style="text-align:center">${note}</div><details class="mailreg"><summary>הרשמה או כניסה עם מייל</summary><div class="mailbody"><div class="seg" id="authTabs"><button type="button" data-v="reg" aria-pressed="true">הרשמה</button><button type="button" data-v="log" aria-pressed="false">יש לי חשבון</button></div><div id="authBody">${regFields()}</div>${extra}</div></details>`}
 function bindAuth(){const t=$('#authTabs');if(!t)return;t.onclick=e=>{const b=e.target.closest('button');if(!b)return;setSeg(t,b.dataset.v);$('#authBody').innerHTML=b.dataset.v==='reg'?regFields():loginFields();$('#authBody').dataset.mode=b.dataset.v;t.dispatchEvent(new Event('change',{bubbles:true}))}}
 const authMode=()=>($('#authBody')&&$('#authBody').dataset.mode)||'reg';
 const doAuth=sel=>authMode()==='log'?login(sel):register(sel);
 function profileDlg(after){const m=user.user_metadata||{};
- open('השלמת פרטים',`<p style="margin:0">עוד רגע מסיימים. כדי לקבל פרטי קשר ולפרסם מודעות צריך להשלים טלפון.</p><label class="f">שם מלא<input id="qName" value="${esc(m.full_name||m.name||'')}"></label><label class="f">טלפון<input id="qPhone" type="tel" inputmode="tel"></label><label class="chk"><input type="checkbox" id="qCons">אני מסכים/ה לקבל מבית נאמן עדכונים, מודעות חדשות ודיוור שיווקי במייל. אפשר להסיר את עצמך מהרשימה בכל עת.</label><div class="err" id="qErr"></div><button class="btn" id="qGo" style="justify-content:center">שמירה והמשך</button>`);
+ open('השלמת פרטים',`<p style="margin:0">עוד רגע מסיימים. כדי לקבל פרטי קשר ולפרסם מודעות צריך להשלים טלפון.</p><label class="f">שם מלא<input id="qName" value="${esc(m.full_name||m.name||'')}"></label><label class="f">טלפון<input id="qPhone" type="tel" inputmode="tel" autocomplete="tel"></label><label class="chk"><input type="checkbox" id="qCons">אני מסכים/ה לקבל מבית נאמן עדכונים, מודעות חדשות ודיוור שיווקי במייל. אפשר להסיר את עצמך מהרשימה בכל עת.</label><div class="err" id="qErr"></div><button class="btn" id="qGo" style="justify-content:center">שמירה והמשך</button>`);
  $('#qGo').onclick=async()=>{const n=$('#qName').value.trim(),p=$('#qPhone').value.replace(/\s/g,''),er=$('#qErr');
   if(n.length<2||!/^0\d{1,2}-?\d{7}$/.test(p)){er.textContent='נא למלא שם וטלפון תקינים.';return}
   if(!$('#qCons').checked){er.textContent='כדי להמשיך צריך לאשר קבלת עדכונים במייל.';return}
   $('#qGo').disabled=true;const {error}=await sb.from('profiles').insert({id:user.id,full_name:n,phone:p,email:user.email,marketing_consent:true});
-  if(error){er.textContent=heb(error);$('#qGo').disabled=false;return}
+  if(error&&!/duplicate/i.test(error.message)){er.textContent=heb(error);$('#qGo').disabled=false;return}
   await loadUser();toast('הפרטים נשמרו');after?after():dlg.close()}}
 const needProfile=after=>{if(user&&!profile){profileDlg(after);return true}return false};
 
-function contact(id,kind){const a=L.find(x=>x.id===id);
+function contact(id,kind){const a=L.find(x=>x.id===id);if(!a)return;pending={id,kind};
  if(needProfile(()=>{showAd(id);contact(id,kind)}))return;
  if(orders.has(id)){reveal(a,kind);return}
  const fee=FEE[a.deal];
+ const confirm=`<label class="chk"><input type="checkbox" id="okFee">אני מתחייב/ת לשלם את דמי התיווך באם סגרתי עסקה</label>
+  <div class="err" id="cErr"></div>
+  <div class="row"><button class="btn" id="okBtn" disabled>אישור והצגת פרטים</button><button class="btn line" id="noBtn">ביטול</button></div>`;
  $('#contactArea').innerHTML=`<div class="notice" role="region" aria-label="הודעת תיווך">
   <div style="display:flex;gap:10px;align-items:center">${ic('i-fee')}<b style="font-size:19px">דמי תיווך: ${nf(fee)} ₪</b></div>
   <div>רק אם נסגרה עסקה. השכרה – 500 ₪, מכירה – 1,000 ₪.</div>
-  ${user?'':`<div style="border-top:1px solid var(--line);padding-top:10px;display:grid;gap:10px"><b>הרשמה קצרה</b>${authBlock()}</div>`}
-  <label class="chk"><input type="checkbox" id="okFee">אני מתחייב/ת לשלם את דמי התיווך באם סגרתי עסקה</label>
-  <div class="err" id="cErr"></div>
-  <div class="row"><button class="btn" id="okBtn" disabled>אישור והצגת פרטים</button><button class="btn line" id="noBtn">ביטול</button></div></div>`;
+  ${user?confirm:authBlock('נבקש רק טלפון, ותחזרו ישר לדירה הזו.',confirm)}</div>`;
  bindAuth();
  const okB=$('#okBtn'),upd=()=>{const c=$('#rCons');okB.disabled=!$('#okFee').checked||(!user&&authMode()==='reg'&&c&&!c.checked)};
  $('#contactArea').onchange=upd;
@@ -130,7 +133,7 @@ async function reveal(a,kind){const area=$('#contactArea');area.innerHTML='<div 
 $('#grid').onclick=e=>{const c=e.target.closest('.card');if(c)showAd(+c.dataset.id)};
 $('#dlgB').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)contact(+b.dataset.id,b.dataset.c)});
 
-function authDlg(after){open('כניסה והרשמה',`<p style="margin:0">ההרשמה חינם, ונדרשת לפרסום מודעה ולקבלת פרטי קשר.</p>${authBlock()}<div class="err" id="lErr"></div><button class="btn" id="lGo" style="justify-content:center">המשך</button>`);bindAuth();
+function authDlg(after){pending=after===postDlg?{post:1}:null;open('כניסה והרשמה',`<p style="margin:0">ההרשמה חינם, ונדרשת לפרסום מודעה ולקבלת פרטי קשר.</p>${authBlock('נבקש רק טלפון, בלי סיסמה.','<div class="err" id="lErr"></div><button class="btn" id="lGo" style="justify-content:center">המשך</button>')}`);bindAuth();
  $('#lGo').onclick=async()=>{if(await doAuth('#lErr')){toast('התחברת בהצלחה');after?after():myArea()}}}
 
 async function myArea(){if(!user){authDlg();return}
@@ -216,6 +219,13 @@ function postStep(){const s=step;let h=`<div class="prog">${STEPS.map((_,i)=>`<i
 
 const INFO={terms:['תקנון','הפרסום באתר חינם לבעלי נכסים. קידום מודעה לראש התוצאות הוא שירות אופציונלי בתשלום של 30 ₪ לחודש. דמי תיווך של 500 ₪ (השכרה) או 1,000 ₪ (מכירה), כולל מע״מ, חלים על המחפש בלבד, ורק אם נחתמה עסקה בנכס שפרטיו נמסרו לו דרך האתר.'],privacy:['מדיניות פרטיות','אנחנו שומרים את פרטי ההרשמה, את מועד ההסכמה לדיוור ואת הזמנות התיווך. אפשר להסיר את עצמך מרשימת הדיוור בכל עת דרך הקישור שבכל מייל.'],access:['הצהרת נגישות','האתר נבנה עם ניגודיות גבוהה, ניווט מלא במקלדת, טקסט גדול ותמיכה בקוראי מסך.'],contact:['צור קשר','לשאלות ולבירורים אפשר לפנות אלינו.']};
 document.addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(!a)return;e.preventDefault();const v=a.dataset.act;if(v==='post')postDlg();if(v==='login')myArea();if(v==='info'){const[t,b]=INFO[a.dataset.k];open(t,`<p style="margin:0">${b}</p>`)}});
-sb.auth.onAuthStateChange((ev)=>{if(ev==='SIGNED_IN'||ev==='SIGNED_OUT')loadUser()});
-loadUser().then(()=>{loadListings();if(/[?&]paid=1/.test(location.search)){toast('תודה! התשלום התקבל ויאושר בהקדם.');history.replaceState(null,'',location.pathname)}if(user&&!profile)profileDlg()});
+sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_IN'||ev==='SIGNED_OUT')setTimeout(loadUser,0)});
+(async()=>{const back=takePending(),failed=/[?&#]error=/.test(location.search+location.hash);
+ await loadUser();await loadListings();
+ if(/[?&]paid=1/.test(location.search))toast('תודה! התשלום התקבל ויאושר בהקדם.');
+ if(failed)toast('הכניסה עם Google לא הושלמה. אפשר לנסות שוב.');
+ if(failed||/[?&]paid=1/.test(location.search))history.replaceState(null,'',location.pathname);
+ if(back&&back.id&&L.some(a=>a.id===back.id)){showAd(back.id);contact(back.id,back.kind)}
+ else if(back&&back.post&&user)postDlg();
+ else if(user&&!profile)profileDlg()})();
 }
